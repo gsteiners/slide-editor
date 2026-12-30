@@ -205,6 +205,10 @@ no source data. If the document contains shapes (`.se-shape`), a minimal
 `<style>` with just the shape rules (about 3 KB) is added so they still render;
 documents without shapes get nothing at all.
 
+The one exception is a document with HTML on its slides (`![](chart.html)` or
+an `<iframe>`): it also gets `large-html.js`, a small script that is not part of
+the editor (see [Known limitations](#known-limitations)).
+
 ## Rendering from the browser
 
 The **Render** button (Ctrl+Shift+K) saves pending changes and asks the
@@ -300,6 +304,10 @@ writes, for example on every render:
 - **Interactive HTML as an image** (`![](chart.html)`) is edited like an image
   (move, resize, layer); turning it into a scaled `<iframe>` in the output is
   the job of a separate filter.
+- **Large embedded HTML**: with `embed-resources: true`, each `<iframe>` becomes
+  a `data:` URL, and Edge and Chrome leave it blank, with no warning, when that
+  URL is over 2 MB. `large-html.js` works around it: when the page opens, it
+  turns those URLs into `blob:` ones, which have no such limit.
 - Writing to disk needs the File System Access API (Edge, Chrome). In other
   browsers **Save** downloads the updated `.qmd`.
 - The text preview while editing is approximate; the final result is Quarto's.
@@ -312,6 +320,7 @@ _extensions/slide-editor/   what `quarto add` installs
   slide-editor.lua          links elements to source lines; options; shapes-only mode
   slide-editor.js           GENERATED bundle (do not edit)
   slide-editor.css          editor UI + the shapes block (@slide-editor-shapes-begin/-end)
+  large-html.js             lets embedded HTML over 2 MB open (added even with the editor off)
 src/                        JavaScript source, one scope split by topic
   i18n.js                   dictionary (English + Portuguese) and t()
   fonte*.js                 pure text layer (no DOM), tested in Node

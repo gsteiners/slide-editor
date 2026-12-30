@@ -30,6 +30,10 @@
   (.se-shape ou as antigas .ed-forma), entra só um <style> mínimo com o
   desenho delas (o bloco @slide-editor-shapes do slide-editor.css).
 
+  HTML nos slides (![](grafico.html), <iframe>): com o editor ligado ou não,
+  entra também o large-html.js, sem o qual um HTML embutido de mais de 2 MB
+  fica em branco no Edge e no Chrome.
+
   Opções (todas opcionais), no YAML (entre parênteses, o nome antigo, que
   continua aceito; a chave antiga editor-de-slides: também vale):
     slide-editor:
@@ -44,7 +48,7 @@
   mostra a contagem; =2 lista cada elemento que ficou sem ligação.
 ]]
 
-local VERSAO = "1.3.0"
+local VERSAO = "1.3.1"
 local NOME = "slide-editor"
 
 if not quarto.doc.is_format("revealjs") then
@@ -463,7 +467,43 @@ local function so_formas(doc)
   return nil
 end
 
+-- ---------------------------------------------------------------------------
+-- HTML grande embutido (large-html.js), com o editor ligado ou não
+-- ---------------------------------------------------------------------------
+-- o documento tem algum HTML nos slides: ![](x.html), src="x.html" num bloco
+-- (que outro filtro troca por <iframe>) ou um <iframe> escrito à mão?
+local function usa_html(doc)
+  local achou = false
+  local function ver_src(src)
+    if src and src:lower():gsub("[?#].*$", ""):match("%.html?$") then achou = true end
+  end
+  local function ver_bruto(el)
+    if el.format:match("^html") and el.text:lower():find("<iframe", 1, true) then achou = true end
+  end
+  doc.blocks:walk({
+    Image = function(img) ver_src(img.src) end,
+    Div = function(d) ver_src(d.attributes["src"]) end,
+    RawBlock = ver_bruto,
+    RawInline = ver_bruto,
+  })
+  return achou
+end
+
+local function incluir_html_grande(doc)
+  if not usa_html(doc) then return end
+  local f = io.open(quarto.utils.resolve_path("large-html.js"), "rb")
+  if not f then
+    io.stderr:write(NOME .. ": could not read large-html.js; embedded HTML over 2 MB may stay blank.\n")
+    return
+  end
+  local js = f:read("a")
+  f:close()
+  -- no fim do <body>: os <iframe> já existem e o editor ainda não os leu
+  quarto.doc.include_text("after-body", '<script id="slide-editor-large-html">\n' .. so_ascii(js, "js") .. "\n</script>")
+end
+
 function Pandoc(doc)
+  incluir_html_grande(doc)
   if meta_editor(doc.meta) == false then return so_formas(doc) end
 
   local opcoes = ler_opcoes(doc.meta)
