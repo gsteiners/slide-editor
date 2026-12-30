@@ -303,7 +303,12 @@ writes, for example on every render:
   attribute. Without one, the full image is shown.
 - **Interactive HTML as an image** (`![](chart.html)`) is edited like an image
   (move, resize, layer); turning it into a scaled `<iframe>` in the output is
-  the job of a separate filter.
+  the job of a separate filter. HTML with no size of its own (a page that
+  rearranges itself to fit its width, rather than one SVG) should be laid out on
+  a fixed screen and only scaled, or a crop will not match what you selected:
+  the filter adds the class `html-fluido`, `data-fluido="1"` and the CSS
+  variables `--tw`/`--th` (screen size in px) to the `.html-img` element, and
+  the CSS rule for `.html-fluido` in `slide-editor.css`.
 - **Large embedded HTML**: with `embed-resources: true`, each `<iframe>` becomes
   a `data:` URL, and Edge and Chrome leave it blank, with no warning, when that
   URL is over 2 MB. `large-html.js` works around it: when the page opens, it

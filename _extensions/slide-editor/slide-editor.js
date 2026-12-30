@@ -1965,7 +1965,7 @@
     ]);
     const CLASSES_ESTRUTURAIS = new Set([
       "absolute", "r-stretch", "r-fit-text", "r-stack", "r-hstack", "r-vstack", "r-frame",
-      "fragment", "columns", "column", "html-img", "html-interativo", "cell", "cell-output-display",
+      "fragment", "columns", "column", "html-img", "html-fluido", "html-interativo", "cell", "cell-output-display",
       "nostretch", "notes", "aside", "footer", "incremental", "nonincremental",
       // efeitos de fragmento (só fazem sentido com .fragment)
       "fade-in", "fade-out", "fade-up", "fade-down", "fade-left", "fade-right", "fade-in-then-out",
@@ -2698,6 +2698,9 @@
   // num <iframe>; o recorte é só CSS (variáveis --rx --ry --rw --rh e a
   // proporção --ar), então a prévia é imediata e igual ao render.
   // O HTML escolhido no editor recebe o mesmo CSS de ajuste do render.
+  // Um HTML sem tamanho próprio (uma página, e não um SVG com viewBox) se
+  // rearruma conforme a largura da tela. Para ele se comportar como imagem
+  // (.html-fluido), o CSS o monta sempre numa tela de --tw × --th e só escala.
   const CSS_AJUSTE_HTML = '<style id="se-html-fit">' +
     "html,body{height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important}" +
     "#htmlwidget_container{position:absolute!important;inset:0!important;padding:0!important;box-sizing:border-box!important}" +
@@ -2705,7 +2708,8 @@
     "svg.ggiraph-svg{display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}" +
     "</style>";
   const ehHtml = (nome) => /\.html?$/i.test(String(nome || "").replace(/[?#].*$/, ""));
-  // tamanho natural: o viewBox do SVG do ggiraph (como no filtro de HTML)
+  // tamanho natural: o viewBox do SVG do ggiraph (como no filtro de HTML);
+  // sem ele, [1600, 900, true]: a tela em que o HTML fluido é montado
   function tamanhoDoHtml(texto) {
     const re = /ggiraph-svg/g;
     let m;
@@ -2713,7 +2717,7 @@
       const v = /viewBox=\\?["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(texto.slice(m.index, m.index + 600));
       if (v && +v[1] > 0 && +v[2] > 0) return [+v[1], +v[2]];
     }
-    return [1600, 900];
+    return [1600, 900, true];
   }
   async function htmlAjustado(arquivo) {
     const texto = await arquivo.text();
@@ -2721,14 +2725,15 @@
     const novo = i >= 0 ? texto.slice(0, i) + CSS_AJUSTE_HTML + texto.slice(i) : texto + CSS_AJUSTE_HTML;
     return { url: criarUrl(new Blob([novo], { type: "text/html" })), tam: tamanhoDoHtml(texto) };
   }
-  const tamanhoHtml = (r) => r.estado.tam || [+r.el.dataset.largura || 1600, +r.el.dataset.altura || 900];
+  const tamanhoHtml = (r) => r.estado.tam || [+r.el.dataset.largura || 1600, +r.el.dataset.altura || 900, r.el.dataset.fluido !== undefined];
   const iframeDe = (r) => r.el.querySelector("iframe");
   function pintarHtml(r) {
     const el = r.el, fr = iframeDe(r);
     if (fr && r.srcPagina === undefined) r.srcPagina = fr.getAttribute("src") || fr.getAttribute("data-src") || null;
     const n = numerosDoRecorte(Fonte.valor(r.estado.attrs, "recorte")) || [0, 0, 100, 100];
-    const [W, H] = tamanhoHtml(r);
-    const vars = { "--ar": +((W * n[2]) / (H * n[3])).toFixed(6), "--rx": n[0], "--ry": n[1], "--rw": n[2], "--rh": n[3] };
+    const [W, H, fluido] = tamanhoHtml(r);
+    el.classList.toggle("html-fluido", !!fluido);
+    const vars = { "--ar": +((W * n[2]) / (H * n[3])).toFixed(6), "--rx": n[0], "--ry": n[1], "--rw": n[2], "--rh": n[3], "--tw": W, "--th": H };
     for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, String(v));
     const url = r.estado.url || r.urlOriginal || r.srcPagina;
     if (fr && url && fr.getAttribute("src") !== url) fr.setAttribute("src", url);
@@ -5199,6 +5204,7 @@
       img.className = "html-img";
       img.dataset.largura = nat[0];
       img.dataset.altura = nat[1];
+      if (nat[2]) img.dataset.fluido = "1";
       img.innerHTML = '<span class="html-img-caixa"><iframe scrolling="no"></iframe></span>';
     } else {
       url = criarUrl(arquivo);
@@ -5376,9 +5382,14 @@
     const campos = {};
     modal.querySelectorAll("input[data-k]").forEach((i) => { campos[i.dataset.k] = i; });
     const selProp = $(".ed-proporcao", modal);
-    let nw, nh;
+    let nw, nh, tela = null;
     if (r.html) {
       [nw, nh] = tamanhoHtml(r);
+      // a mesma tela do slide: noutra largura, um HTML que não é só um SVG se
+      // rearruma e o visor mostra um desenho diferente do que vai ser cortado
+      const cs = iframeDe(r) && getComputedStyle(iframeDe(r));
+      tela = cs ? [parseFloat(cs.width), parseFloat(cs.height)] : [];
+      if (!(tela[0] > 0 && tela[1] > 0)) tela = [nw, nh];
       if (url) foto.setAttribute("src", url);
     } else {
       foto.src = url;
@@ -5398,8 +5409,12 @@
     function ajustar() {
       const palco = $(".ed-palco", modal);
       esc = Math.min((palco.clientWidth - 40) / nw, (palco.clientHeight - 40) / nh, 4);
-      foto.style.width = nw * esc + "px";
-      foto.style.height = nh * esc + "px";
+      const w = nw * esc, h = nh * esc;
+      if (tela) {
+        Object.assign(moldura.style, { width: w + "px", height: h + "px" });
+        Object.assign(foto.style, { position: "absolute", left: "0", top: "0", width: tela[0] + "px", height: tela[1] + "px",
+          transformOrigin: "0 0", transform: `scale(${w / tela[0]}, ${h / tela[1]})` });
+      } else Object.assign(foto.style, { width: w + "px", height: h + "px" });
       desenhar();
     }
     const pct = (v, total) => String(+(v / total * 100).toFixed(2));

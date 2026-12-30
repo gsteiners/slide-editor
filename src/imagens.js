@@ -141,6 +141,7 @@
       img.className = "html-img";
       img.dataset.largura = nat[0];
       img.dataset.altura = nat[1];
+      if (nat[2]) img.dataset.fluido = "1";
       img.innerHTML = '<span class="html-img-caixa"><iframe scrolling="no"></iframe></span>';
     } else {
       url = criarUrl(arquivo);

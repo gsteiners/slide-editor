@@ -467,6 +467,15 @@ html.ed-editando .reveal .slides section.ed-slide-novo::after {
   left: calc(-100% * var(--rx, 0) / var(--rw, 100));
   top: calc(-100% * var(--ry, 0) / var(--rh, 100));
 }
+/* HTML sem tamanho próprio: montado sempre numa tela de --tw x --th e só
+   escalado, para o recorte e o tamanho não o rearrumarem. tan(atan2(a, b)) é
+   a razão entre dois comprimentos, sem unidade. */
+.reveal .html-img.html-fluido iframe {
+  width: calc(var(--tw, 1600) * 1px);
+  height: calc(var(--th, 900) * 1px);
+  transform-origin: 0 0;
+  transform: scale(tan(atan2(min(100cqw, 100cqh * var(--ar, 1.7778)) * 100 / var(--rw, 100), var(--tw, 1600) * 1px)));
+}
 /* editando, o clique vai para o elemento (e não para o gráfico) */
 html.ed-editando .reveal .html-img iframe { pointer-events: none; }
 /* na janela de recorte */

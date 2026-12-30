@@ -51,9 +51,14 @@
     const campos = {};
     modal.querySelectorAll("input[data-k]").forEach((i) => { campos[i.dataset.k] = i; });
     const selProp = $(".ed-proporcao", modal);
-    let nw, nh;
+    let nw, nh, tela = null;
     if (r.html) {
       [nw, nh] = tamanhoHtml(r);
+      // a mesma tela do slide: noutra largura, um HTML que não é só um SVG se
+      // rearruma e o visor mostra um desenho diferente do que vai ser cortado
+      const cs = iframeDe(r) && getComputedStyle(iframeDe(r));
+      tela = cs ? [parseFloat(cs.width), parseFloat(cs.height)] : [];
+      if (!(tela[0] > 0 && tela[1] > 0)) tela = [nw, nh];
       if (url) foto.setAttribute("src", url);
     } else {
       foto.src = url;
@@ -73,8 +78,12 @@
     function ajustar() {
       const palco = $(".ed-palco", modal);
       esc = Math.min((palco.clientWidth - 40) / nw, (palco.clientHeight - 40) / nh, 4);
-      foto.style.width = nw * esc + "px";
-      foto.style.height = nh * esc + "px";
+      const w = nw * esc, h = nh * esc;
+      if (tela) {
+        Object.assign(moldura.style, { width: w + "px", height: h + "px" });
+        Object.assign(foto.style, { position: "absolute", left: "0", top: "0", width: tela[0] + "px", height: tela[1] + "px",
+          transformOrigin: "0 0", transform: `scale(${w / tela[0]}, ${h / tela[1]})` });
+      } else Object.assign(foto.style, { width: w + "px", height: h + "px" });
       desenhar();
     }
     const pct = (v, total) => String(+(v / total * 100).toFixed(2));

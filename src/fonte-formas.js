@@ -168,7 +168,7 @@
     ]);
     const CLASSES_ESTRUTURAIS = new Set([
       "absolute", "r-stretch", "r-fit-text", "r-stack", "r-hstack", "r-vstack", "r-frame",
-      "fragment", "columns", "column", "html-img", "html-interativo", "cell", "cell-output-display",
+      "fragment", "columns", "column", "html-img", "html-fluido", "html-interativo", "cell", "cell-output-display",
       "nostretch", "notes", "aside", "footer", "incremental", "nonincremental",
       // efeitos de fragmento (só fazem sentido com .fragment)
       "fade-in", "fade-out", "fade-up", "fade-down", "fade-left", "fade-right", "fade-in-then-out",

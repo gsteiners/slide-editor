@@ -48,7 +48,7 @@
   mostra a contagem; =2 lista cada elemento que ficou sem ligação.
 ]]
 
-local VERSAO = "1.3.1"
+local VERSAO = "1.3.2"
 local NOME = "slide-editor"
 
 if not quarto.doc.is_format("revealjs") then
